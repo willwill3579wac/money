@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Money Tracker</title>
+
+<style>
+body {
+  font-family: Arial;
+  background:#f2f2f2;
+  text-align:center;
+  padding:20px;
+}
+
+.card {
+  background:white;
+  padding:20px;
+  border-radius:12px;
+  max-width:400px;
+  margin:auto;
+  box-shadow:0 0 10px rgba(0,0,0,0.1);
+}
+
+button {
+  padding:10px 15px;
+  margin:5px;
+  font-size:16px;
+  border:none;
+  border-radius:8px;
+  background:#007AFF;
+  color:white;
+}
+
+input {
+  padding:10px;
+  font-size:16px;
+  width:80%;
+  margin:10px;
+}
+
+.history {
+  text-align:left;
+  max-height:200px;
+  overflow:auto;
+}
+</style>
+</head>
+
+<body>
+
+<div class="card" id="startScreen">
+  <h2>Enter Starting Amount</h2>
+  <input id="startAmount" type="number" placeholder="100">
+  <br>
+  <button onclick="startApp()">Start</button>
+</div>
+
+<div class="card" id="mainApp" style="display:none;">
+  <h1 id="balance">$0</h1>
+
+  <input id="amountInput" type="number" placeholder="Amount">
+
+  <br>
+  <button onclick="addMoney()">Add</button>
+  <button onclick="subtractMoney()">Subtract</button>
+
+  <h3>History</h3>
+  <div class="history" id="history"></div>
+</div>
+
+<script>
+let balance = localStorage.getItem("balance");
+let history = JSON.parse(localStorage.getItem("history")) || [];
+
+if(balance !== null){
+  showApp();
+}
+
+function startApp(){
+  balance = Number(document.getElementById("startAmount").value);
+  localStorage.setItem("balance", balance);
+  localStorage.setItem("history", JSON.stringify([]));
+  showApp();
+}
+
+function showApp(){
+  document.getElementById("startScreen").style.display="none";
+  document.getElementById("mainApp").style.display="block";
+  updateUI();
+}
+
+function addMoney(){
+  let amount = Number(document.getElementById("amountInput").value);
+  balance += amount;
+  save("Added", amount);
+}
+
+function subtractMoney(){
+  let amount = Number(document.getElementById("amountInput").value);
+  balance -= amount;
+  save("Spent", amount);
+}
+
+function save(type, amount){
+  let entry = `${new Date().toLocaleDateString()} - ${type}: $${amount}`;
+  history.unshift(entry);
+  localStorage.setItem("balance", balance);
+  localStorage.setItem("history", JSON.stringify(history));
+  updateUI();
+}
+
+function updateUI(){
+  document.getElementById("balance").innerText = "$" + balance;
+  document.getElementById("history").innerHTML = history.join("<br>");
+}
+</script>
+
+</body>
+</html>
