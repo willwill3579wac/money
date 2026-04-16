@@ -5,95 +5,49 @@
 <title>Money Tracker</title>
 
 <style>
-:root{
-  --bg:#f2f2f2;
-  --card:white;
-  --text:black;
-}
-.dark{
-  --bg:#121212;
-  --card:#1e1e1e;
-  --text:white;
-}
-body{
-  font-family:Arial;
-  background:var(--bg);
-  color:var(--text);
-  text-align:center;
-  padding:20px;
-}
-.card{
-  background:var(--card);
-  padding:20px;
-  border-radius:12px;
-  max-width:420px;
-  margin:auto;
-  box-shadow:0 0 10px rgba(0,0,0,0.2);
-}
-button{
-  padding:10px 15px;
-  margin:5px;
-  font-size:16px;
-  border:none;
-  border-radius:8px;
-  background:#007AFF;
-  color:white;
-}
-input,select{
-  padding:10px;
-  font-size:16px;
-  width:80%;
-  margin:10px;
-}
-.history{
-  text-align:left;
-  max-height:220px;
-  overflow:auto;
-}
-.menu{
-  text-align:right;
-  font-size:22px;
-  cursor:pointer;
-}
-.bank{color:#007AFF;}
-.cashapp{color:#00C244;}
-.apple{color:#FFD60A;}
+:root{ --bg:#f2f2f2; --card:white; --text:black; }
+.dark{ --bg:#121212; --card:#1e1e1e; --text:white; }
+
+body{ font-family:Arial; background:var(--bg); color:var(--text); text-align:center; padding:20px;}
+.card{ background:var(--card); padding:20px; border-radius:12px; max-width:430px; margin:auto; box-shadow:0 0 10px rgba(0,0,0,0.2);}
+button{ padding:10px 15px; margin:5px; border:none; border-radius:8px; background:#007AFF; color:white; }
+input,select{ padding:10px; font-size:16px; width:80%; margin:10px;}
+.history{ text-align:left; max-height:180px; overflow:auto;}
+.menu{ text-align:right; font-size:22px; cursor:pointer; }
+.savingsBox{ margin-top:10px; }
 </style>
 </head>
 
 <body>
 
 <div class="card" id="startScreen">
-  <h2>💰 Enter Starting Amount</h2>
-  <input id="startAmount" type="number">
-  <br>
-  <button onclick="startApp()">Start</button>
+<h2>💰 Enter Starting Amount</h2>
+<input id="startAmount" type="number">
+<button onclick="startApp()">Start</button>
 </div>
 
 <div class="card" id="mainApp" style="display:none;">
-  <div class="menu" onclick="toggleMenu()">☰</div>
-  <div id="menuBox" style="display:none;">
-    <button onclick="exportData()">⬇ Export</button>
-    <button onclick="importData()">⬆ Import</button>
-    <button onclick="toggleDark()">🌙 Dark Mode</button>
-  </div>
+<div class="menu" onclick="toggleMenu()">☰</div>
+<div id="menuBox" style="display:none;">
+<button onclick="createSavings()">➕ New Savings</button>
+<button onclick="exportData()">⬇ Export</button>
+<button onclick="importData()">⬆ Import</button>
+<button onclick="toggleDark()">🌙 Dark Mode</button>
+</div>
 
-  <h1 id="balance">$0</h1>
+<h1 id="balance">$0</h1>
 
-  <input id="amountInput" type="number" placeholder="Amount">
+<div id="categoryTotals"></div>
+<div id="savingsTotals" class="savingsBox"></div>
 
-  <select id="category">
-    <option value="bank">🏦 Bank</option>
-    <option value="cashapp">💵 Cash App</option>
-    <option value="apple">🍎 Apple Cash</option>
-  </select>
+<input id="amountInput" type="number" placeholder="Amount">
+<select id="category"></select>
+<br>
+<button onclick="addMoney()">➕ Add</button>
+<button onclick="subtractMoney()">➖ Subtract</button>
 
-  <br>
-  <button onclick="addMoney()">➕ Add</button>
-  <button onclick="subtractMoney()">➖ Subtract</button>
-
-  <h3>History</h3>
-  <div class="history" id="history"></div>
+<h3>History</h3>
+<div class="history" id="history"></div>
 </div>
 
 <input type="file" id="fileInput" style="display:none">
@@ -101,94 +55,112 @@ input,select{
 <script>
 let balance = Number(localStorage.getItem("balance"));
 let history = JSON.parse(localStorage.getItem("history")) || [];
+let totals = JSON.parse(localStorage.getItem("totals")) || {bank:0,cashapp:0,apple:0};
+let savings = JSON.parse(localStorage.getItem("savings")) || [];
 let dark = localStorage.getItem("dark");
 
 if(dark==="true") document.body.classList.add("dark");
 if(!isNaN(balance)) showApp();
 
 function startApp(){
-  balance = Number(startAmount.value);
-  history=[];
-  saveStorage();
-  showApp();
+ balance=Number(startAmount.value);
+ history=[]; totals={bank:0,cashapp:0,apple:0}; savings=[];
+ saveStorage(); showApp();
 }
 
-function showApp(){
-  startScreen.style.display="none";
-  mainApp.style.display="block";
-  updateUI();
+function showApp(){ startScreen.style.display="none"; mainApp.style.display="block"; updateUI(); }
+
+function rebuildDropdown(){
+ let select=document.getElementById("category");
+ select.innerHTML=`
+ <option value="bank">🏦 Bank</option>
+ <option value="cashapp">💵 Cash App</option>
+ <option value="apple">🍎 Apple Cash</option>`;
+ savings.forEach((s,i)=> select.innerHTML+=`<option value="save${i}">${s.emoji} ${s.name}</option>`);
 }
 
-function getColor(cat){
-  if(cat==="bank") return "bank";
-  if(cat==="cashapp") return "cashapp";
-  return "apple";
-}
+function addMoney(){ process(false); }
+function subtractMoney(){ process(true); }
 
-function addMoney(){ process("Added"); }
-function subtractMoney(){ process("Spent",true); }
+function process(minus){
+ let amt=Number(amountInput.value);
+ let cat=category.value;
 
-function process(type,minus=false){
-  let amt = Number(amountInput.value);
-  let cat = category.value;
-  if(minus) balance -= amt; else balance += amt;
+ if(cat.startsWith("save")){
+   let i=cat.replace("save","");
+   savings[i].amount += minus? -amt : amt;
+ }else{
+   if(minus){ balance-=amt; totals[cat]-=amt; }
+   else{
+     balance+=amt; totals[cat]+=amt;
+     savings.forEach(s=>{
+       if(s.percent>0){
+         let cut=amt*(s.percent/100);
+         s.amount+=cut;
+         balance-=cut;
+       }
+     });
+   }
+ }
 
-  history.unshift({
-    text:`${new Date().toLocaleDateString()} - ${type}: $${amt}`,
-    cat:cat
-  });
-
-  saveStorage();
-  updateUI();
+ history.unshift(`${new Date().toLocaleDateString()} ${minus?"Spent":"Added"} $${amt}`);
+ saveStorage(); updateUI();
 }
 
 function updateUI(){
-  balanceDisplay = document.getElementById("balance");
-  balanceDisplay.innerText="$"+balance;
-  historyDiv.innerHTML="";
-  history.forEach(h=>{
-    historyDiv.innerHTML += `<div class="${getColor(h.cat)}">${h.text}</div>`;
-  });
+ balanceDisplay.innerText="$"+balance;
+ rebuildDropdown();
+
+ categoryTotals.innerHTML=
+ `🏦 Bank: $${totals.bank}<br>
+ 💵 Cash App: $${totals.cashapp}<br>
+ 🍎 Apple Cash: $${totals.apple}`;
+
+ savingsTotals.innerHTML="<h3>Savings</h3>";
+ savings.forEach(s=>{
+   savingsTotals.innerHTML+=`<div style="color:${s.color}">${s.emoji} ${s.name}: $${s.amount}</div>`;
+ });
+
+ historyDiv.innerHTML=history.join("<br>");
+}
+
+function createSavings(){
+ let name=prompt("Savings name?");
+ let emoji=prompt("Emoji?");
+ let color=prompt("Color (enter any color or hex)");
+ let percent=Number(prompt("Auto save % when adding money? (0 for none)"));
+ savings.push({name,emoji,color,percent,amount:0});
+ saveStorage(); updateUI();
 }
 
 function saveStorage(){
-  localStorage.setItem("balance",balance);
-  localStorage.setItem("history",JSON.stringify(history));
+ localStorage.setItem("balance",balance);
+ localStorage.setItem("history",JSON.stringify(history));
+ localStorage.setItem("totals",JSON.stringify(totals));
+ localStorage.setItem("savings",JSON.stringify(savings));
 }
 
-function toggleMenu(){
-  menuBox.style.display = menuBox.style.display==="none"?"block":"none";
-}
-
-function toggleDark(){
-  document.body.classList.toggle("dark");
-  localStorage.setItem("dark",document.body.classList.contains("dark"));
-}
+function toggleMenu(){ menuBox.style.display = menuBox.style.display==="none"?"block":"none"; }
+function toggleDark(){ document.body.classList.toggle("dark"); localStorage.setItem("dark",document.body.classList.contains("dark")); }
 
 function exportData(){
-  let data = JSON.stringify({balance,history});
-  let blob = new Blob([data],{type:"application/json"});
-  let a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download="money-data.json";
-  a.click();
+ let data=JSON.stringify({balance,history,totals,savings});
+ let blob=new Blob([data],{type:"application/json"});
+ let a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);
+ a.download="money-data.json";
+ a.click();
 }
+function importData(){ fileInput.click(); }
 
-function importData(){
-  fileInput.click();
-}
-
-fileInput.onchange = e=>{
-  let file=e.target.files[0];
-  let reader=new FileReader();
-  reader.onload = ()=>{
-    let data=JSON.parse(reader.result);
-    balance=data.balance;
-    history=data.history;
-    saveStorage();
-    updateUI();
-  }
-  reader.readAsText(file);
+fileInput.onchange=e=>{
+ let reader=new FileReader();
+ reader.onload=()=>{
+  let data=JSON.parse(reader.result);
+  balance=data.balance; history=data.history; totals=data.totals; savings=data.savings;
+  saveStorage(); updateUI();
+ }
+ reader.readAsText(e.target.files[0]);
 }
 </script>
 </body>
