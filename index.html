@@ -5,23 +5,32 @@
 <title>Money Tracker</title>
 
 <style>
-body {
-  font-family: Arial;
-  background:#f2f2f2;
+:root{
+  --bg:#f2f2f2;
+  --card:white;
+  --text:black;
+}
+.dark{
+  --bg:#121212;
+  --card:#1e1e1e;
+  --text:white;
+}
+body{
+  font-family:Arial;
+  background:var(--bg);
+  color:var(--text);
   text-align:center;
   padding:20px;
 }
-
-.card {
-  background:white;
+.card{
+  background:var(--card);
   padding:20px;
   border-radius:12px;
-  max-width:400px;
+  max-width:420px;
   margin:auto;
-  box-shadow:0 0 10px rgba(0,0,0,0.1);
+  box-shadow:0 0 10px rgba(0,0,0,0.2);
 }
-
-button {
+button{
   padding:10px 15px;
   margin:5px;
   font-size:16px;
@@ -30,90 +39,157 @@ button {
   background:#007AFF;
   color:white;
 }
-
-input {
+input,select{
   padding:10px;
   font-size:16px;
   width:80%;
   margin:10px;
 }
-
-.history {
+.history{
   text-align:left;
-  max-height:200px;
+  max-height:220px;
   overflow:auto;
 }
+.menu{
+  text-align:right;
+  font-size:22px;
+  cursor:pointer;
+}
+.bank{color:#007AFF;}
+.cashapp{color:#00C244;}
+.apple{color:#FFD60A;}
 </style>
 </head>
 
 <body>
 
 <div class="card" id="startScreen">
-  <h2>Enter Starting Amount</h2>
-  <input id="startAmount" type="number" placeholder="100">
+  <h2>💰 Enter Starting Amount</h2>
+  <input id="startAmount" type="number">
   <br>
   <button onclick="startApp()">Start</button>
 </div>
 
 <div class="card" id="mainApp" style="display:none;">
+  <div class="menu" onclick="toggleMenu()">☰</div>
+  <div id="menuBox" style="display:none;">
+    <button onclick="exportData()">⬇ Export</button>
+    <button onclick="importData()">⬆ Import</button>
+    <button onclick="toggleDark()">🌙 Dark Mode</button>
+  </div>
+
   <h1 id="balance">$0</h1>
 
   <input id="amountInput" type="number" placeholder="Amount">
 
+  <select id="category">
+    <option value="bank">🏦 Bank</option>
+    <option value="cashapp">💵 Cash App</option>
+    <option value="apple">🍎 Apple Cash</option>
+  </select>
+
   <br>
-  <button onclick="addMoney()">Add</button>
-  <button onclick="subtractMoney()">Subtract</button>
+  <button onclick="addMoney()">➕ Add</button>
+  <button onclick="subtractMoney()">➖ Subtract</button>
 
   <h3>History</h3>
   <div class="history" id="history"></div>
 </div>
 
-<script>
-let balance = localStorage.getItem("balance");
-let history = JSON.parse(localStorage.getItem("history")) || [];
+<input type="file" id="fileInput" style="display:none">
 
-if(balance !== null){
-  showApp();
-}
+<script>
+let balance = Number(localStorage.getItem("balance"));
+let history = JSON.parse(localStorage.getItem("history")) || [];
+let dark = localStorage.getItem("dark");
+
+if(dark==="true") document.body.classList.add("dark");
+if(!isNaN(balance)) showApp();
 
 function startApp(){
-  balance = Number(document.getElementById("startAmount").value);
-  localStorage.setItem("balance", balance);
-  localStorage.setItem("history", JSON.stringify([]));
+  balance = Number(startAmount.value);
+  history=[];
+  saveStorage();
   showApp();
 }
 
 function showApp(){
-  document.getElementById("startScreen").style.display="none";
-  document.getElementById("mainApp").style.display="block";
+  startScreen.style.display="none";
+  mainApp.style.display="block";
   updateUI();
 }
 
-function addMoney(){
-  let amount = Number(document.getElementById("amountInput").value);
-  balance += amount;
-  save("Added", amount);
+function getColor(cat){
+  if(cat==="bank") return "bank";
+  if(cat==="cashapp") return "cashapp";
+  return "apple";
 }
 
-function subtractMoney(){
-  let amount = Number(document.getElementById("amountInput").value);
-  balance -= amount;
-  save("Spent", amount);
-}
+function addMoney(){ process("Added"); }
+function subtractMoney(){ process("Spent",true); }
 
-function save(type, amount){
-  let entry = `${new Date().toLocaleDateString()} - ${type}: $${amount}`;
-  history.unshift(entry);
-  localStorage.setItem("balance", balance);
-  localStorage.setItem("history", JSON.stringify(history));
+function process(type,minus=false){
+  let amt = Number(amountInput.value);
+  let cat = category.value;
+  if(minus) balance -= amt; else balance += amt;
+
+  history.unshift({
+    text:`${new Date().toLocaleDateString()} - ${type}: $${amt}`,
+    cat:cat
+  });
+
+  saveStorage();
   updateUI();
 }
 
 function updateUI(){
-  document.getElementById("balance").innerText = "$" + balance;
-  document.getElementById("history").innerHTML = history.join("<br>");
+  balanceDisplay = document.getElementById("balance");
+  balanceDisplay.innerText="$"+balance;
+  historyDiv.innerHTML="";
+  history.forEach(h=>{
+    historyDiv.innerHTML += `<div class="${getColor(h.cat)}">${h.text}</div>`;
+  });
+}
+
+function saveStorage(){
+  localStorage.setItem("balance",balance);
+  localStorage.setItem("history",JSON.stringify(history));
+}
+
+function toggleMenu(){
+  menuBox.style.display = menuBox.style.display==="none"?"block":"none";
+}
+
+function toggleDark(){
+  document.body.classList.toggle("dark");
+  localStorage.setItem("dark",document.body.classList.contains("dark"));
+}
+
+function exportData(){
+  let data = JSON.stringify({balance,history});
+  let blob = new Blob([data],{type:"application/json"});
+  let a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download="money-data.json";
+  a.click();
+}
+
+function importData(){
+  fileInput.click();
+}
+
+fileInput.onchange = e=>{
+  let file=e.target.files[0];
+  let reader=new FileReader();
+  reader.onload = ()=>{
+    let data=JSON.parse(reader.result);
+    balance=data.balance;
+    history=data.history;
+    saveStorage();
+    updateUI();
+  }
+  reader.readAsText(file);
 }
 </script>
-
 </body>
 </html>
